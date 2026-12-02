@@ -27,7 +27,7 @@ interface Hunk {
 const HUNK_RE = /^(@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@) ?(.*)$/
 const BG_RESET = "\x1b[49m"
 
-function parsePatch(patch: string): Hunk[] {
+export function parsePatch(patch: string): Hunk[] {
   const hunks: Hunk[] = []
   let oldNo = 0
   let newNo = 0
@@ -61,7 +61,7 @@ function highlightHunk(hunk: Hunk, lang: string): void {
 }
 
 /** Pair equal-length -/+ runs and mark the differing middle (common prefix/suffix trimmed). */
-function markChangedSpans(hunk: Hunk): void {
+export function markChangedSpans(hunk: Hunk): void {
   const ls = hunk.lines
   for (let i = 0; i < ls.length; ) {
     if (ls[i].type !== "-") {

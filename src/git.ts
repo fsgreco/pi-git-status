@@ -71,7 +71,8 @@ export async function fetchWorktreeInfo(dir: string): Promise<WorktreeInfo> {
 export async function runGit(dir: string, args: string[]): Promise<string> {
   // --no-optional-locks: never rewrite the index from read-only calls, so our own
   // `git status` cannot retrigger the .git watcher.
-  const { stdout } = await execFileAsync("git", ["--no-optional-locks", ...args], {
+  // color.ui=false: a user's `color.ui=always` would put ANSI codes in output we parse.
+  const { stdout } = await execFileAsync("git", ["--no-optional-locks", "-c", "color.ui=false", ...args], {
     cwd: dir,
     encoding: "utf8",
     timeout: 2000,
@@ -80,46 +81,48 @@ export async function runGit(dir: string, args: string[]): Promise<string> {
   return stdout.trimEnd()
 }
 
-function parseNumstatMap(out: string): Map<string, { added: number; removed: number }> {
-  const map = new Map<string, { added: number; removed: number }>()
-  if (!out) return map
-  for (const line of out.split("\n")) {
-    const [a, r, ...rest] = line.split("\t")
-    const filePath = rest.join("\t")
-    if (!filePath) continue
-    const added = Number(a)
-    const removed = Number(r)
-    map.set(filePath, {
-      added: Number.isNaN(added) ? 0 : added,
-      removed: Number.isNaN(removed) ? 0 : removed,
-    })
+/** Diff flags that keep user config (external diff tools, textconv filters) out of output we parse. */
+const DIFF = ["diff", "--no-ext-diff", "--no-textconv"]
+
+type LineStats = { added: number; removed: number }
+
+/**
+ * Parses `git diff --numstat -z`: `added\tremoved\tpath\0`, or for renames `added\tremoved\t\0old\0new\0`.
+ * Binary files report `-`. Keyed by the new path, which is what `git status` shows.
+ */
+export function parseNumstatZ(out: string): Map<string, LineStats> {
+  const map = new Map<string, LineStats>()
+  const records = out.split("\0")
+  for (let i = 0; i < records.length; i++) {
+    const m = /^(\d+|-)\t(\d+|-)\t([\s\S]*)$/.exec(records[i])
+    if (!m) continue
+    const filePath = m[3] || records[i + 2]
+    if (!m[3]) i += 2
+    map.set(filePath, { added: m[1] === "-" ? 0 : Number(m[1]), removed: m[2] === "-" ? 0 : Number(m[2]) })
   }
   return map
 }
 
-async function fetchDiffStats(dir: string): Promise<{ added: number; removed: number }> {
-  let out = ""
+async function fetchDiffStats(dir: string): Promise<LineStats> {
   try {
-    out = await runGit(dir, ["diff", "--numstat", "HEAD"])
-  } catch {
+    let out: string
     try {
-      out = await runGit(dir, ["diff", "--numstat", "--cached"])
+      out = await runGit(dir, [...DIFF, "--numstat", "-z", "HEAD"])
     } catch {
-      return { added: 0, removed: 0 }
+      // No commits yet: compare against the empty tree (hash-object works for SHA-1 and SHA-256 repos).
+      const emptyTree = await runGit(dir, ["hash-object", "-t", "tree", "/dev/null"])
+      out = await runGit(dir, [...DIFF, "--numstat", "-z", emptyTree])
     }
+    let added = 0
+    let removed = 0
+    for (const stat of parseNumstatZ(out).values()) {
+      added += stat.added
+      removed += stat.removed
+    }
+    return { added, removed }
+  } catch {
+    return { added: 0, removed: 0 }
   }
-  if (!out) return { added: 0, removed: 0 }
-
-  let added = 0
-  let removed = 0
-  for (const line of out.split("\n")) {
-    const [a, r] = line.split("\t")
-    const addedNum = Number(a)
-    const removedNum = Number(r)
-    if (!Number.isNaN(addedNum)) added += addedNum
-    if (!Number.isNaN(removedNum)) removed += removedNum
-  }
-  return { added, removed }
 }
 
 export function getCachedGitStatus(dir: string, includeStats: boolean): GitStatusData | null {
@@ -136,12 +139,12 @@ export function invalidateGitStatusCache(dir?: string): void {
 }
 
 /** `## main...origin/main [ahead 1]`, `## No commits yet on main`, `## HEAD (no branch)` */
-function parseBranch(header: string): string {
+export function parseBranch(header: string): string {
   const name = header.slice(3).replace(/^No commits yet on /, "").split("...")[0].replace(/ \[.*\]$/, "")
   return name === "HEAD (no branch)" ? "detached" : name
 }
 
-function parseAheadBehind(header: string): { ahead: number; behind: number } {
+export function parseAheadBehind(header: string): { ahead: number; behind: number } {
   const bracket = header.match(/\[([^\]]+)\]$/)?.[1]
   if (!bracket) return { ahead: 0, behind: 0 }
   return {
@@ -188,59 +191,53 @@ export async function fetchGitStatus(dir: string, includeStats: boolean): Promis
   return data
 }
 
-function normalizePorcelainPath(rawPath: string): string {
-  const renamed = rawPath.split(" -> ")
-  return renamed[renamed.length - 1] ?? rawPath
+/**
+ * Parses `git status --porcelain -z`: `XY path\0`, and for renames/copies `XY new\0old\0`.
+ * NUL-separated paths are never quoted or escaped, so any filename round-trips exactly.
+ */
+export function parseChangedFiles(
+  statusOut: string,
+  stagedStats: Map<string, LineStats>,
+  unstagedStats: Map<string, LineStats>,
+): ChangedFile[] {
+  const staged: ChangedFile[] = []
+  const unstaged: ChangedFile[] = []
+  const untracked: ChangedFile[] = []
+  const records = statusOut.split("\0")
+
+  for (let i = 0; i < records.length; i++) {
+    const record = records[i]
+    if (record.length < 4) continue
+    const x = record[0]
+    const y = record[1]
+    const filePath = record.slice(3)
+    if (x === "R" || x === "C" || y === "R" || y === "C") i++ // skip the original path record
+
+    if (x === "?" && y === "?") {
+      untracked.push({ path: filePath, category: "Untracked", code: "?", added: 0, removed: 0 })
+      continue
+    }
+    if (x !== " " && x !== "!") {
+      const stat = stagedStats.get(filePath)
+      staged.push({ path: filePath, category: "Staged", code: x, added: stat?.added ?? 0, removed: stat?.removed ?? 0 })
+    }
+    if (y !== " " && y !== "!") {
+      const stat = unstagedStats.get(filePath)
+      unstaged.push({ path: filePath, category: "Unstaged", code: y, added: stat?.added ?? 0, removed: stat?.removed ?? 0 })
+    }
+  }
+
+  return [...staged, ...unstaged, ...untracked]
 }
 
 export async function fetchChangedFiles(dir: string): Promise<ChangedFile[]> {
   try {
     const [statusOut, stagedNumstatOut, unstagedNumstatOut] = await Promise.all([
-      runGit(dir, ["-c", "core.quotepath=false", "status", "--porcelain", "-uall"]),
-      runGit(dir, ["-c", "core.quotepath=false", "diff", "--numstat", "--cached"]).catch(() => ""),
-      runGit(dir, ["-c", "core.quotepath=false", "diff", "--numstat"]).catch(() => ""),
+      runGit(dir, ["status", "--porcelain", "-z", "-uall"]),
+      runGit(dir, [...DIFF, "--numstat", "-z", "--cached"]).catch(() => ""),
+      runGit(dir, [...DIFF, "--numstat", "-z"]).catch(() => ""),
     ])
-    if (!statusOut) return []
-
-    const stagedStats = parseNumstatMap(stagedNumstatOut)
-    const unstagedStats = parseNumstatMap(unstagedNumstatOut)
-    const staged: ChangedFile[] = []
-    const unstaged: ChangedFile[] = []
-    const untracked: ChangedFile[] = []
-
-    for (const line of statusOut.split("\n")) {
-      if (line.length < 4) continue
-      const x = line[0]
-      const y = line[1]
-      const filePath = normalizePorcelainPath(line.slice(3))
-
-      if (x === "?" && y === "?") {
-        untracked.push({ path: filePath, category: "Untracked", code: "?", added: 0, removed: 0 })
-        continue
-      }
-      if (x !== " " && x !== "!") {
-        const stat = stagedStats.get(filePath)
-        staged.push({
-          path: filePath,
-          category: "Staged",
-          code: x,
-          added: stat?.added ?? 0,
-          removed: stat?.removed ?? 0,
-        })
-      }
-      if (y !== " " && y !== "!") {
-        const stat = unstagedStats.get(filePath)
-        unstaged.push({
-          path: filePath,
-          category: "Unstaged",
-          code: y,
-          added: stat?.added ?? 0,
-          removed: stat?.removed ?? 0,
-        })
-      }
-    }
-
-    return [...staged, ...unstaged, ...untracked]
+    return parseChangedFiles(statusOut, parseNumstatZ(stagedNumstatOut), parseNumstatZ(unstagedNumstatOut))
   } catch {
     return []
   }
@@ -283,11 +280,8 @@ export async function fetchFileDiff(dir: string, file: ChangedFile): Promise<Fil
   }
 
   try {
-    const args =
-      file.category === "Staged"
-        ? ["-c", "core.quotepath=false", "diff", "--cached", "--", file.path]
-        : ["-c", "core.quotepath=false", "diff", "--", file.path]
-    const out = await runGit(dir, args)
+    const staged = file.category === "Staged" ? ["--cached"] : []
+    const out = await runGit(dir, ["-c", "core.quotepath=false", ...DIFF, ...staged, "--", file.path])
     return out ? { patch: out } : { notice: "No textual diff (binary or empty change)" }
   } catch {
     return { notice: "Unable to load diff" }

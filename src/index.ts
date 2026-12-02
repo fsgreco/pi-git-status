@@ -15,13 +15,16 @@ export default function gitStatus(pi: ExtensionAPI) {
   let stopWatch = () => {}
 
   async function refresh() {
-    if (!ctx?.hasUI) return
-    const dir = ctx.cwd
-    const wt = await fetchWorktreeInfo(dir)
-    if (!wt.gitDir) return clearStatus(ctx.ui)
-    const status = await fetchGitStatus(dir, config.stats)
-    if (status.state === "unknown") return clearStatus(ctx.ui)
-    showStatus(ctx.ui, config, formatStatus(status, wt, ctx.ui.theme, config))
+    // Capture the session: after an await it may have shut down (ctx cleared) or been replaced.
+    const c = ctx
+    if (!c?.hasUI) return
+    const wt = await fetchWorktreeInfo(c.cwd)
+    if (ctx !== c) return
+    if (!wt.gitDir) return clearStatus(c.ui)
+    const status = await fetchGitStatus(c.cwd, config.stats)
+    if (ctx !== c) return
+    if (status.state === "unknown") return clearStatus(c.ui)
+    showStatus(c.ui, config, formatStatus(status, wt, c.ui.theme, config))
   }
 
   function refreshNow() {

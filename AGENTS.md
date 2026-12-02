@@ -12,9 +12,10 @@ A single Pi extension (TUI workflow, no LLM tools). Entry: `src/index.ts` via `p
 - `src/dialogs.ts`: changed-files picker (fuzzy filter) and SettingsList panel.
 - `src/diff-view.ts`: diff viewer (hunk parsing, syntax highlight, tints, changed-span emphasis).
 - `src/frame.ts`: rounded box used by all panels.
+- `tests/git.test.ts`: parser unit tests plus integration tests against throwaway repos (`node --test`, no deps).
 
 ## Rules
-- Git calls go through `runGit` only: async `execFile`, timeout, `--no-optional-locks`. Never `execSync`. Without `--no-optional-locks` our own `git status` can rewrite `index` and retrigger the watcher in a loop.
+- Git calls go through `runGit` only: async `execFile`, timeout, `--no-optional-locks`, `color.ui=false`. Never `execSync`. Diff calls use `DIFF` (`--no-ext-diff --no-textconv`); path-listing calls use `-z` and the `parse*Z`/`parseChangedFiles` parsers. Without `--no-optional-locks` our own `git status` can rewrite `index` and retrigger the watcher in a loop.
 - Do not spawn git outside the refresh path (debounced, 2s cache) or explicit user actions (picker, diff).
 - Refresh triggers are deliberate: `tool_execution_end` for mutating tools, `agent_settled`, the `HEAD`/`index` watcher, picker close. Do not add `turn_end` or `user_bash` (fires before the command runs) or polling.
 - Never leak git errors. Non-git directories hide the status line; `/git-status` warns.
@@ -27,7 +28,7 @@ A single Pi extension (TUI workflow, no LLM tools). Entry: `src/index.ts` via `p
 Update together: `GitStatusConfig`, `DEFAULT_CONFIG`, `PARSERS`, `ENV_KEYS`, `resolveConfig` (config.ts); `TO_UPDATES`, `DISPLAY` and the settings item (dialogs.ts); `examples/git-status.json.example`; README config table and env list.
 
 ## Verification
-- `npm run typecheck`.
+- `npm run typecheck` and `npm test`.
 - Live: `pi -e .` from a second terminal (never type into an already running Pi session from automation: it submits a prompt). Check a normal branch, a linked worktree, a clean repo, a non-git dir, and `pi -p "say ok"` (no git noise).
 - When driving Pi through tmux, `capture-pane` can show the previous frame; capture twice before concluding.
 
