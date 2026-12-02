@@ -29,7 +29,7 @@ Update together: `GitStatusConfig`, `DEFAULT_CONFIG`, `PARSERS`, `ENV_KEYS`, `re
 
 ## Verification
 - `npm run typecheck` and `npm test`.
-- Live: `pi -e .` from a second terminal (never type into an already running Pi session from automation: it submits a prompt). If the package is already installed (`pi install <path>`), use `/reload` instead of `pi -e .` to avoid loading it twice. Check a normal branch, a linked worktree, a clean repo, a non-git dir, and `pi -p "say ok"` (no git noise).
+- Live: `pi -ne -e .` from a second terminal (never type into an already running Pi session from automation: it submits a prompt). `-ne` disables configured extensions: with the package also installed, plain `pi -e .` loads it twice (Pi reports an `alt+g` conflict and the installed copy wins the shortcut). Check a normal branch, a linked worktree, a clean repo, a non-git dir, and `pi -p "say ok"` (no git noise).
 - When driving Pi through tmux, `capture-pane` can show the previous frame; capture twice before concluding.
 
 ## Commits

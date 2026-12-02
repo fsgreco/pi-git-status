@@ -127,6 +127,17 @@ Used when the key is not set in the config file (the file written by the setting
 - Hidden outside a Git repository; silent in `pi -p` and JSON modes.
 - Since it has no polling unstaged edits made outside Pi show up on the next refresh, not instantly.
 
+## Development
+
+```sh
+npm install          # dev types only
+npm run typecheck
+npm test
+pi -ne -e .          # run Pi with only this checkout loaded
+```
+
+`-ne` (`--no-extensions`) matters when pi-git-status is also installed: plain `pi -e .` loads both copies, and the installed one wins `alt+g`. It also turns off your other extensions for that run.
+
 ## Related
 
 - [opencode-git-status](https://github.com/fsgreco/opencode-git-status): the same workflow for OpenCode.
