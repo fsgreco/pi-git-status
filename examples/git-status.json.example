@@ -1,0 +1,11 @@
+{
+  "placement": "belowEditor",
+  "align": "left",
+  "stats": true,
+  "showBranch": false,
+  "showType": true,
+  "enterAction": "diff",
+  "customCommand": null,
+  "reopenList": true,
+  "overlay": true
+}
