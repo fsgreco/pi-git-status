@@ -1,5 +1,5 @@
 import { type ExtensionContext, type Theme, getSettingsListTheme } from "@earendil-works/pi-coding-agent"
-import { Input, type KeyId, type SelectItem, SelectList, type SettingItem, SettingsList, matchesKey } from "@earendil-works/pi-tui"
+import { Input, type KeyId, type SelectItem, SelectList, type SettingItem, SettingsList, fuzzyFilter, matchesKey, wrapTextWithAnsi } from "@earendil-works/pi-tui"
 import { ALIGNS, ENTER_ACTIONS, type GitStatusConfig, PLACEMENTS, writeConfigFile } from "./config.ts"
 import { openDiffView } from "./diff-view.ts"
 import { frame, innerWidth } from "./frame.ts"
@@ -64,9 +64,16 @@ export async function openPicker(ctx: ExtensionContext, dir: string, config: Git
   const secondary = ACTION_KEYS.filter(
     ([, action]) => action !== config.enterAction && (action !== "command" || config.customCommand),
   ).map(([key, action]) => `${key} ${ACTION_LABELS[action]}`)
-  const hint = ["j/k move", `enter ${ACTION_LABELS[config.enterAction]}`, ...secondary, "q/esc close"].join(" • ")
+  const enterHint = `enter ${ACTION_LABELS[config.enterAction]}`
+  const HINTS = {
+    typing: ["type to filter", "↑↓ move", enterHint, ...secondary, "esc clear"],
+    filtered: ["j/k move", "/ edit filter", enterHint, ...secondary, "esc clear filter", "q close"],
+    plain: ["j/k move", "/ filter", enterHint, ...secondary, "q/esc close"],
+  }
 
+  // Persist across reopen (reopenList) so the user lands where they left off.
   let focused: string | undefined
+  let query = ""
 
   while (true) {
     const files = await fetchChangedFiles(dir)
@@ -76,44 +83,79 @@ export async function openPicker(ctx: ExtensionContext, dir: string, config: Git
     }
     const byKey = new Map(files.map((f) => [fileKey(f), f]))
     const items: SelectItem[] = files.map((f) => ({ value: fileKey(f), label: f.path, description: describeFile(f) }))
+    const searchText = (item: SelectItem) => `${item.label} ${byKey.get(item.value)?.category ?? ""}`
 
     const picked = await ctx.ui.custom<{ action: Action; file: ChangedFile } | undefined>((tui, theme, _kb, done) => {
-      const list = new SelectList(items, Math.min(items.length, 15), {
-        selectedPrefix: (t) => theme.fg("accent", t),
-        selectedText: (t) => theme.fg("accent", t),
-        description: (t) => theme.fg("muted", t),
-        scrollInfo: (t) => theme.fg("dim", t),
-        noMatch: (t) => theme.fg("warning", t),
-      })
-      const focusedIndex = items.findIndex((i) => i.value === focused)
-      if (focusedIndex >= 0) list.setSelectedIndex(focusedIndex)
+      const listTheme = {
+        selectedPrefix: (t: string) => theme.fg("accent", t),
+        selectedText: (t: string) => theme.fg("accent", t),
+        description: (t: string) => theme.fg("muted", t),
+        scrollInfo: (t: string) => theme.fg("dim", t),
+        noMatch: (t: string) => theme.fg("warning", t),
+      }
+      let typing = false
+      let visible = items
+      let list: SelectList
 
       const finish = (action: Action) => {
         const item = list.getSelectedItem()
         const file = item && byKey.get(item.value)
         if (file) done({ action, file })
       }
-      const moveBy = (step: number) => {
-        const current = items.findIndex((i) => i.value === list.getSelectedItem()?.value)
-        list.setSelectedIndex((current + step + items.length) % items.length)
+      // SelectList filtering is prefix-on-value only, so rebuild it from a fuzzy-filtered subset (as Pi's submenus do).
+      const rebuild = (selectValue?: string) => {
+        visible = query ? fuzzyFilter(items, query, searchText) : items
+        list = new SelectList(visible, Math.max(1, Math.min(visible.length, 15)), listTheme)
+        const idx = visible.findIndex((i) => i.value === selectValue)
+        if (idx >= 0) list.setSelectedIndex(idx)
+        list.onSelect = () => finish(config.enterAction)
       }
-      list.onSelect = () => finish(config.enterAction)
-      list.onCancel = () => done(undefined)
+      const setQuery = (next: string) => {
+        query = next
+        rebuild()
+      }
+      const moveBy = (step: number) => {
+        if (!visible.length) return
+        const current = visible.findIndex((i) => i.value === list.getSelectedItem()?.value)
+        list.setSelectedIndex((current + step + visible.length) % visible.length)
+      }
+      rebuild(focused)
 
-      const title = theme.fg("accent", theme.bold(`Git status (${files.length} changed)`))
+      const typingInput = (data: string) => {
+        if (matchesKey(data, "escape")) {
+          typing = false
+          setQuery("")
+        } else if (matchesKey(data, "backspace")) {
+          if (query) setQuery(query.slice(0, -1))
+          else typing = false
+        } else if (isPrintable(data)) setQuery(query + data)
+        else list.handleInput(data) // arrows, enter, page keys
+      }
+      const navInput = (data: string) => {
+        const step = VIM_STEPS.find(([key]) => matchesKey(data, key))?.[1]
+        if (step) moveBy(step)
+        else if (matchesKey(data, "/")) typing = true
+        else if (matchesKey(data, "escape") && query) setQuery("")
+        else if (matchesKey(data, "q") || matchesKey(data, "escape")) done(undefined)
+        else list.handleInput(data)
+      }
 
       return {
-        capturesViewportInput: list.capturesViewportInput,
-        render: (width: number) =>
-          frame([title, "", ...list.render(innerWidth(width)), "", theme.fg("dim", hint)], width, theme),
+        capturesViewportInput: true,
+        render(width: number) {
+          const count = query ? ` ${visible.length}/${items.length}` : ""
+          const title = theme.fg("accent", theme.bold(`Git status (${files.length} changed)`)) + theme.fg("dim", count)
+          const filterLine = typing || query ? [theme.fg("accent", "/ ") + query + (typing ? theme.fg("accent", "▏") : "")] : []
+          const hint = wrapTextWithAnsi(HINTS[typing ? "typing" : query ? "filtered" : "plain"].join(" • "), innerWidth(width))
+          const hintLines = hint.map((l) => theme.fg("dim", l))
+          return frame([title, ...filterLine, "", ...list.render(innerWidth(width)), "", ...hintLines], width, theme)
+        },
         invalidate: () => list.invalidate(),
         handleInput(data: string) {
           const action = ACTION_KEYS.find(([key]) => matchesKey(data, key))?.[1]
-          const step = VIM_STEPS.find(([key]) => matchesKey(data, key))?.[1]
           if (action) finish(action)
-          else if (step) moveBy(step)
-          else if (matchesKey(data, "q")) done(undefined)
-          else list.handleInput(data)
+          else if (typing) typingInput(data)
+          else navInput(data)
           tui.requestRender()
         },
       }
@@ -125,6 +167,9 @@ export async function openPicker(ctx: ExtensionContext, dir: string, config: Git
     if (!config.reopenList) return
   }
 }
+
+/** Plain text input (single chars or paste), excluding control and escape sequences. */
+const isPrintable = (data: string) => data.length > 0 && !/[\x00-\x1f\x7f]/.test(data)
 
 const SETTINGS_OVERLAY = { width: "60%", minWidth: 60, maxHeight: "80%", anchor: "center" } as const
 
