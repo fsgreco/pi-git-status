@@ -1,0 +1,102 @@
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent"
+import { type GitStatusConfig, resolveConfig } from "./config.ts"
+import { openPicker, openSettings } from "./dialogs.ts"
+import { fetchGitStatus, fetchWorktreeInfo, invalidateGitStatusCache, watchGitDir } from "./git.ts"
+import { clearStatus, formatStatus, showStatus } from "./widget.ts"
+
+const REFRESH_DEBOUNCE_MS = 750
+const MUTATING_TOOLS = new Set(["bash", "powershell", "edit", "write"])
+const SUBCOMMANDS = ["refresh", "settings"] as const
+
+export default function gitStatus(pi: ExtensionAPI) {
+  let config: GitStatusConfig = resolveConfig()
+  let ctx: ExtensionContext | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let stopWatch = () => {}
+
+  async function refresh() {
+    if (!ctx?.hasUI) return
+    const dir = ctx.cwd
+    const wt = await fetchWorktreeInfo(dir)
+    if (!wt.gitDir) return clearStatus(ctx.ui)
+    const status = await fetchGitStatus(dir, config.stats)
+    if (status.state === "unknown") return clearStatus(ctx.ui)
+    showStatus(ctx.ui, config, formatStatus(status, wt, ctx.ui.theme, config))
+  }
+
+  function refreshNow() {
+    clearTimeout(timer)
+    invalidateGitStatusCache()
+    void refresh()
+  }
+
+  function scheduleRefresh() {
+    clearTimeout(timer)
+    timer = setTimeout(refreshNow, REFRESH_DEBOUNCE_MS)
+  }
+
+  async function open(c: ExtensionContext) {
+    if (c.mode !== "tui") return
+    const wt = await fetchWorktreeInfo(c.cwd)
+    if (!wt.gitDir) return c.ui.notify("Not in a git repository", "warning")
+    await openPicker(c, c.cwd, config)
+    refreshNow()
+  }
+
+  async function settings(c: ExtensionContext) {
+    if (!c.hasUI) return
+    await openSettings(
+      c,
+      () => config,
+      (next, prev) => {
+        config = next
+        if (next.placement !== prev.placement) clearStatus(c.ui)
+        refreshNow()
+      },
+    )
+  }
+
+  pi.on("session_start", async (_event, c) => {
+    ctx = c
+    if (!c.hasUI) return
+    config = resolveConfig()
+    await refresh()
+    const wt = await fetchWorktreeInfo(c.cwd)
+    if (wt.gitDir) stopWatch = watchGitDir(wt.gitDir, scheduleRefresh)
+  })
+
+  pi.on("session_shutdown", () => {
+    clearTimeout(timer)
+    stopWatch()
+    ctx = undefined
+  })
+
+  pi.on("tool_execution_end", (event) => {
+    if (MUTATING_TOOLS.has(event.toolName)) scheduleRefresh()
+  })
+
+  pi.on("agent_settled", () => scheduleRefresh())
+
+  const SUBCOMMAND_HANDLERS: Record<(typeof SUBCOMMANDS)[number], (c: ExtensionContext) => void | Promise<void>> = {
+    refresh: (c) => {
+      refreshNow()
+      c.ui.notify("Git status refreshed", "info")
+    },
+    settings,
+  }
+
+  pi.registerCommand("git-status", {
+    description: "Changed files picker (args: refresh | settings)",
+    getArgumentCompletions: (prefix) =>
+      SUBCOMMANDS.filter((s) => s.startsWith(prefix.trim())).map((s) => ({ value: s, label: s })),
+    handler: async (args, c) => {
+      const sub = SUBCOMMANDS.find((s) => s === args.trim().toLowerCase())
+      await (sub ? SUBCOMMAND_HANDLERS[sub](c) : open(c))
+    },
+  })
+
+  pi.registerShortcut("alt+g", {
+    description: "Git status: changed files",
+    handler: (c) => open(c),
+  })
+}
