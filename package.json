@@ -1,7 +1,7 @@
 {
   "name": "pi-git-status",
   "version": "0.1.0",
-  "description": "Git status indicator for Pi: worktree aware, ahead/behind, diff stats, and an interactive changed-files picker.",
+  "description": "Git status line for Pi, with a changed-files picker, a theme-aware diff viewer, and a quick way to tell whether you're in a worktree or a regular branch.",
   "author": "Santiago Greco <fsgreco@fastmail.com> (https://github.com/fsgreco)",
   "license": "MIT",
   "repository": "github:fsgreco/pi-git-status",
