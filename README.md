@@ -109,7 +109,16 @@ Setting a command for the first time switches `enterAction` to `command`; cleari
 
 Used when the key is not set in the config file (the file written by the settings panel wins):
 
-`PI_GIT_STATUS_CONFIG` (config file path), `PI_GIT_STATUS_PLACEMENT`, `PI_GIT_STATUS_ALIGN`, `PI_GIT_STATUS_STATS`, `PI_GIT_STATUS_SHOW_TYPE`, `PI_GIT_STATUS_SHOW_BRANCH`, `PI_GIT_STATUS_ENTER_ACTION`, `PI_GIT_STATUS_COMMAND`, `PI_GIT_STATUS_REOPEN_LIST`, `PI_GIT_STATUS_OVERLAY`.
+- `PI_GIT_STATUS_CONFIG`: config file path
+- `PI_GIT_STATUS_PLACEMENT`
+- `PI_GIT_STATUS_ALIGN`
+- `PI_GIT_STATUS_STATS`
+- `PI_GIT_STATUS_SHOW_TYPE`
+- `PI_GIT_STATUS_SHOW_BRANCH`
+- `PI_GIT_STATUS_REOPEN_LIST`
+- `PI_GIT_STATUS_OVERLAY`
+- `PI_GIT_STATUS_ENTER_ACTION`
+- `PI_GIT_STATUS_COMMAND`
 
 ## How it works
 
