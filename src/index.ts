@@ -44,7 +44,7 @@ export default function gitStatus(pi: ExtensionAPI) {
   }
 
   async function settings(c: ExtensionContext) {
-    if (!c.hasUI) return
+    if (c.mode !== "tui") return // ctx.ui.custom() panel: TUI only (RPC has a UI but no custom components)
     await openSettings(
       c,
       () => config,
