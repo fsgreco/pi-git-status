@@ -1,10 +1,11 @@
 # pi-git-status
+<!-- markdownlint-disable MD033 MD032 MD022 MD012 MD040 -->
 
 Worktree-aware Git status line for [Pi](https://pi.dev), with an interactive changed-files picker and a theme-aware diff viewer.
 
-```
-◉ worktree my-feature ↑1 ↓2 +12 -3 ?1
-```
+<p align="center">
+  <img src="./assets/statusline.png" alt="Status line: branch master, 2 ahead, 1 behind, +36 -12, 3 untracked" width="520" />
+</p>
 
 - `◉` color reflects the working tree: clean (theme success), staged (theme warning), unstaged (yellow), untracked only (muted).
 - `branch` or `worktree <name>` tells you where you are. Pi's footer already shows the branch name, so it is hidden by default (`showBranch`).
@@ -12,6 +13,10 @@ Worktree-aware Git status line for [Pi](https://pi.dev), with an interactive cha
 - `+N -M ?U` tracked line changes and untracked entries (`stats`).
 
 Open the changed-files picker with `alt+g` or `/git-status`: files grouped as Staged, Unstaged and Untracked, a fuzzy filter, a single-file diff viewer, copy path, or launch your own command (e.g. a tmux popup with your editor).
+
+<p align="center">
+  <img src="./demo/demo.gif" alt="pi-git-status demo: status line, settings, picker and diff viewer" />
+</p>
 
 ## Install
 
@@ -48,24 +53,25 @@ No build step and no runtime dependencies: Pi loads `src/index.ts` directly.
 
 With `reopenList` on, the picker comes back after each action on the same file, keeping the filter.
 
+<p align="center">
+  <img src="./assets/picker.png" alt="Changed-files picker" width="560" />
+</p>
+
 **Diff viewer**
 
-Syntax highlighting from Pi's theme, old/new line numbers, tinted added/removed rows and emphasis on the changed part of a modified line.
+Syntax highlighting from Pi's theme, old/new line numbers, tinted added/removed rows and emphasis on the changed part of a modified line. Keys are shown at the bottom of the viewer (`j`/`k` scroll, `n`/`p` hunks, `q` back). Untracked files up to 64 KB are shown as a new-file diff.
 
-| Key | Action |
-|---|---|
-| `j` / `k` | Scroll |
-| `space` / `pgdn`, `pgup` | Page |
-| `n` / `p` | Next / previous hunk |
-| `g` / `G` | Top / bottom |
-| `y` | Copy path |
-| `q` / `esc` | Back |
-
-Untracked files up to 64 KB are shown as a new-file diff.
+<p align="center">
+  <img src="./assets/diff.png" alt="Diff viewer" width="640" />
+</p>
 
 ## Configure
 
 Works with defaults; no config file needed. Change everything live from `/git-status settings` (`j`/`k` to move, `enter`/`space` to change). Settings are saved to `git-status.json` in Pi's agent directory (`~/.pi/agent/git-status.json` by default, respects `PI_CODING_AGENT_DIR`). See [`examples/git-status.json.example`](./examples/git-status.json.example).
+
+<p align="center">
+  <img src="./assets/settings.png" alt="Settings panel" width="480" />
+</p>
 
 | Key | Values | Default | Description |
 |---|---|---|---|
@@ -99,13 +105,9 @@ Used when the key is not set in the config file (the file written by the setting
 
 ## How it works
 
-- All Git calls are async `execFile("git", ...)` with timeouts and `--no-optional-locks`, so nothing blocks the TUI and read-only calls never rewrite the index.
-- No polling. The status refreshes (debounced 750 ms, cached 2 s) after `bash`/`edit`/`write` tool calls, when the agent settles, when the picker closes, and when `HEAD` or `index` change in the git dir (staging, commits and checkouts from another terminal).
-- Linked worktrees are detected with `git rev-parse --git-dir --git-common-dir --show-toplevel`.
-- Outside a Git repository the status line is hidden, and `/git-status` shows a warning.
-- In `pi -p` and JSON modes the extension stays silent; the picker and settings panel require the TUI.
-
-Limitations: unstaged edits made outside Pi are picked up on the next refresh trigger, not instantly. Mouse input is not used.
+- Async, non-blocking Git calls; no polling. The status refreshes after the agent edits files or runs commands, when it finishes, and when you stage, commit or check out from another terminal.
+- Hidden outside a Git repository; silent in `pi -p` and JSON modes.
+- Unstaged edits made outside Pi show up on the next refresh, not instantly.
 
 ## Related
 

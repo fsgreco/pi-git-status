@@ -1,4 +1,5 @@
 # AGENTS.md
+<!-- markdownlint-disable MD033 MD032 MD022 MD012 -->
 
 ## Scope
 A single Pi extension (TUI workflow, no LLM tools). Entry: `src/index.ts` via `package.json` `pi.extensions`. Pi loads TypeScript directly; there is no build step.
