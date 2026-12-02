@@ -15,7 +15,7 @@ const DOT: Record<GitState, (theme: Theme) => string> = {
   unknown: (t) => t.fg("muted", "◉"),
 }
 
-/** Branch name is opt-in (`showBranch`): Pi's footer already renders `(branch)` next to the cwd. */
+/** `showBranch` duplicates Pi's footer `(branch)`; it is on by default and can be turned off there. */
 export function formatStatus(status: GitStatusData, wt: WorktreeInfo, theme: Theme, config: GitStatusConfig): string {
   const parts = [DOT[status.state](theme)]
   const branch = config.showBranch && status.branch

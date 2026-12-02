@@ -20,10 +20,10 @@ export interface GitStatusConfig {
 }
 
 export const DEFAULT_CONFIG: Readonly<GitStatusConfig> = {
-  placement: "belowEditor",
+  placement: "aboveEditor",
   align: "left",
   stats: true,
-  showBranch: false,
+  showBranch: true,
   showType: true,
   enterAction: "diff",
   customCommand: null,

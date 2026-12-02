@@ -23,7 +23,7 @@ Enter
 Sleep 1s
 Show
 
-# 1. The status line in place (below the editor by default)
+# 1. The status line in place (demo config pins placement to belowEditor)
 Type "pi"
 Enter
 Wait+Screen /◉ branch/

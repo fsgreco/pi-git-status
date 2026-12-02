@@ -10,7 +10,7 @@ Worktree-aware Git status line for [Pi](https://pi.dev), with an interactive cha
 - `◉` color reflects the working tree and follows your theme:
 	Clean (theme success), staged (theme warning), unstaged (yellow), untracked only (muted).
 - `branch` or `worktree <name>` tells you where you are.
-	Pi's footer already shows the branch name, so it is hidden by default.
+	Shown by default; turn it off with `showBranch` if it duplicates Pi's footer.
 - `↑N ↓M` ahead/behind the upstream (local refs only, no auto-fetch).
 - `+N -M ?U` tracked line changes and untracked entries.
 
@@ -82,11 +82,11 @@ See [`examples/git-status.json.example`](./examples/git-status.json.example).
 
 | Setting | Key | Values | Default | Notes |
 |---|---|---|---|---|
-| Placement | `placement` | `belowEditor` (Below), `aboveEditor` (Top), `footer` (Footer) | `belowEditor` | Footer shares Pi's footer line with other extensions |
+| Placement | `placement` | `belowEditor` (Below), `aboveEditor` (Top), `footer` (Footer) | `aboveEditor` | Footer shares Pi's footer line with other extensions |
 | Alignment | `align` | `left`, `right` | `left` | Top and Below only; grayed out with Footer |
 | Diff stats | `stats` | boolean | `true` | Show `+N -M ?U` |
 | Type label | `showType` | boolean | `true` | Show `branch` / `worktree` |
-| Branch name | `showBranch` | boolean | `false` | `branch main`, `worktree my-wt (main)` |
+| Branch name | `showBranch` | boolean | `true` | `branch main`, `worktree my-wt (main)` |
 | Reopen list | `reopenList` | boolean | `true` | Return to the picker after each action |
 | Floating overlay | `overlay` | boolean | `true` | Picker, diff and settings float above the chat |
 | Enter action | `enterAction` | `diff`, `copy`, `command` | `diff` | What Enter does in the picker |
