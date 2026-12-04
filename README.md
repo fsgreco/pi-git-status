@@ -23,6 +23,12 @@ Open the changed-files picker with `alt+g` or `/git-status`: files grouped as St
 ## Install
 
 ```sh
+pi install npm:pi-git-status
+```
+
+Or from the git repository:
+
+```sh
 pi install git:github.com/fsgreco/pi-git-status
 ```
 

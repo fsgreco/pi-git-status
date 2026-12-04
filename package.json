@@ -10,9 +10,10 @@
   "keywords": ["pi-package", "pi", "git", "tui", "worktree", "status"],
   "type": "module",
   "pi": {
-    "extensions": ["./src/index.ts"]
+    "extensions": ["./src/index.ts"],
+    "image": "https://raw.githubusercontent.com/fsgreco/pi-git-status/main/demo/demo.gif"
   },
-  "files": ["src", "examples", "README.md", "LICENSE"],
+  "files": ["src", "examples", "README.md", "CHANGELOG.md", "LICENSE"],
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts"
