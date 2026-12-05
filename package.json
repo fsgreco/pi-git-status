@@ -4,16 +4,34 @@
   "description": "Git status line for Pi, with a changed-files picker, a theme-aware diff viewer, and a quick way to tell whether you're in a worktree or a regular branch.",
   "author": "Santiago Greco <fsgreco@fastmail.com> (https://github.com/fsgreco)",
   "license": "MIT",
-  "repository": "github:fsgreco/pi-git-status",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fsgreco/pi-git-status.git"
+  },
   "homepage": "https://github.com/fsgreco/pi-git-status#readme",
   "bugs": "https://github.com/fsgreco/pi-git-status/issues",
-  "keywords": ["pi-package", "pi", "git", "tui", "worktree", "status"],
+  "keywords": [
+    "pi-package",
+    "pi",
+    "git",
+    "tui",
+    "worktree",
+    "status"
+  ],
   "type": "module",
   "pi": {
-    "extensions": ["./src/index.ts"],
+    "extensions": [
+      "./src/index.ts"
+    ],
     "image": "https://raw.githubusercontent.com/fsgreco/pi-git-status/main/demo/demo.gif"
   },
-  "files": ["src", "examples", "README.md", "CHANGELOG.md", "LICENSE"],
+  "files": [
+    "src",
+    "examples",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts"
@@ -23,8 +41,8 @@
     "@earendil-works/pi-tui": "*"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "^1.7.0",
-    "@earendil-works/pi-tui": "^1.7.0",
+    "@earendil-works/pi-coding-agent": "^1.8.0",
+    "@earendil-works/pi-tui": "^1.8.0",
     "@types/node": "^24.0.0",
     "typescript": "^5.9.3"
   }
