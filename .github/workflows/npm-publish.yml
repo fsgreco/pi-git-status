@@ -2,8 +2,12 @@ name: npm publish
 
 on:
   push:
-    branches:
-      - main
+    tags:
+      - "v*"
+
+permissions:
+  id-token: write
+  contents: read
 
 jobs:
   publish:
@@ -17,18 +21,13 @@ jobs:
         with:
           node-version: "24"
           registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
       - name: Test
         run: |
           npm ci
           npm test
 
+      # Auth is OIDC via the trusted-publisher config on npmjs.com: no token.
       - name: Publish on npm
-        id: publish-npm
-        uses: JS-DevTools/npm-publish@v3
-        with:
-          token: ${{ secrets.NPM_TOKEN }}
-
-      - name: Report
-        if: steps.publish-npm.outputs.type != 'none'
-        run: echo "Published pi-git-status v${{ steps.publish-npm.outputs.version }} (${{ steps.publish-npm.outputs.type }})"
+        run: npm publish
