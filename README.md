@@ -4,7 +4,7 @@
 Worktree-aware Git status line for [Pi](https://pi.dev), with an interactive changed-files picker and a theme-aware diff viewer.
 
 <p align="center">
-  <img src="./assets/statusline.png" alt="Status line: branch master, 2 ahead, 1 behind, +36 -12, 3 untracked" width="520" />
+  <img src="https://raw.githubusercontent.com/fsgreco/pi-git-status/main/assets/statusline.png" alt="Status line: branch master, 2 ahead, 1 behind, +36 -12, 3 untracked" width="520" />
 </p>
 
 - `◉` color reflects the working tree and follows your theme:
@@ -17,7 +17,7 @@ Worktree-aware Git status line for [Pi](https://pi.dev), with an interactive cha
 Open the changed-files picker with `alt+g` or `/git-status`: files grouped as Staged, Unstaged and Untracked, a fuzzy filter, a single-file diff viewer, copy path, or launch your own command (e.g. a tmux popup with your editor).
 
 <p align="center">
-  <img src="./demo/demo.gif" alt="pi-git-status demo: status line, settings, picker and diff viewer" />
+  <img src="https://raw.githubusercontent.com/fsgreco/pi-git-status/main/demo/demo.gif" alt="pi-git-status demo: status line, settings, picker and diff viewer" />
 </p>
 
 ## Install
@@ -62,7 +62,7 @@ No build step and no runtime dependencies: Pi loads `src/index.ts` directly.
 With `reopenList` on, the picker comes back after each action on the same file, keeping the filter.
 
 <p align="center">
-  <img src="./assets/picker.png" alt="Changed-files picker" width="560" />
+  <img src="https://raw.githubusercontent.com/fsgreco/pi-git-status/main/assets/picker.png" alt="Changed-files picker" width="560" />
 </p>
 
 **Diff viewer**
@@ -70,7 +70,7 @@ With `reopenList` on, the picker comes back after each action on the same file, 
 Syntax highlighting from Pi's theme. You can navigate through the diffs (`j`/`k` scroll, `n`/`p` hunks, `q` back). Untracked files up to 64 KB are shown as a new-file diff.
 
 <p align="center">
-  <img src="./assets/diff.png" alt="Diff viewer" width="640" />
+  <img src="https://raw.githubusercontent.com/fsgreco/pi-git-status/main/assets/diff.png" alt="Diff viewer" width="640" />
 </p>
 
 ## Configure (optional)
@@ -79,7 +79,7 @@ Works with defaults; no config file needed.
 Change everything live from `/git-status settings` (arrows or `j`/`k` to move, `enter`/`space` to change).  
 
 <p align="center">
-  <img src="./assets/settings.png" alt="Settings panel" width="480" />
+  <img src="https://raw.githubusercontent.com/fsgreco/pi-git-status/main/assets/settings.png" alt="Settings panel" width="480" />
 </p>
 
 Settings are saved to `git-status.json` in Pi's agent directory (`~/.pi/agent/git-status.json` by default, respects `PI_CODING_AGENT_DIR`).  
