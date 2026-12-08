@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Fix image paths in the README so they render on npmjs.com
+
 ## 0.1.0
 
 Initial release.
