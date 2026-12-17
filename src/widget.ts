@@ -40,17 +40,66 @@ export function formatStatus(status: GitStatusData, wt: WorktreeInfo, theme: The
   return parts.join(" ")
 }
 
-const ALIGNERS: Record<GitStatusConfig["align"], (text: string, width: number) => string> = {
-  left: (text) => ` ${text}`,
-  right: (text, width) => `${" ".repeat(Math.max(0, width - visibleWidth(text) - 1))}${text} `,
+/**
+ * Shared-row protocol over `pi.events`: this widget hosts segments from other extensions on the same line
+ * (e.g. pi-github-notifications). Same side = appended after our text. With no segments the line renders as before.
+ * - `host`: we announce `{ v, host: { placement, align } | null }` (null = no line to share).
+ * - `discover`: a guest asks us to announce again (load order).
+ * - `segment`: a guest publishes `RowSegment`; messages with an unknown `v` are ignored.
+ */
+export const ROW_PROTOCOL_VERSION = 1
+export const ROW_CHANNELS = {
+  host: "fsgreco:row:host",
+  discover: "fsgreco:row:discover",
+  segment: "fsgreco:row:segment",
+} as const
+
+export interface RowSegment {
+  v: number
+  id: string
+  placement: WidgetPlacement
+  align: GitStatusConfig["align"] | "center"
+  render?: (theme: Theme) => string // undefined = segment withdrawn
+}
+
+const segments = new Map<string, RowSegment>()
+
+export function setSegment(segment: RowSegment): void {
+  if (segment.v !== ROW_PROTOCOL_VERSION) return
+  if (segment.render) segments.set(segment.id, segment)
+  else segments.delete(segment.id)
+}
+
+/** A broken guest must never break our own line. */
+function renderSegment(segment: RowSegment, theme: Theme): string {
+  try {
+    return segment.render!(theme)
+  } catch {
+    return ""
+  }
 }
 
 /** Widget component so the line can be aligned against the real render width. */
 function widget(ui: ExtensionUIContext, text: string, config: GitStatusConfig, placement: WidgetPlacement): void {
   ui.setWidget(
     STATUS_KEY,
-    () => ({
-      render: (width: number) => [truncateToWidth(ALIGNERS[config.align](text, width), width)],
+    (_tui, theme) => ({
+      render: (width: number) => {
+        const side = (align: RowSegment["align"]) =>
+          [
+            align === config.align ? text : "",
+            ...[...segments.values()].filter((s) => s.placement === placement && s.align === align).map((s) => renderSegment(s, theme)),
+          ]
+            .filter(Boolean)
+            .join("  ")
+        const left = side("left") && ` ${side("left")}`
+        const center = side("center")
+        const right = side("right") && `${side("right")} `
+        // Center aims for the middle but never overlaps the left side.
+        const before = center ? Math.max(1, Math.floor((width - visibleWidth(center)) / 2) - visibleWidth(left)) : 0
+        const after = Math.max(0, width - visibleWidth(left) - before - visibleWidth(center) - visibleWidth(right))
+        return [truncateToWidth(left + " ".repeat(before) + center + " ".repeat(after) + right, width)]
+      },
       invalidate() {},
     }),
     { placement },

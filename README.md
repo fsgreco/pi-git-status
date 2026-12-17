@@ -132,6 +132,7 @@ Used when the key is not set in the config file (the file written by the setting
 	The status refreshes after the agent edits files or runs commands, when it finishes, and when you stage, commit or check out from another terminal.
 - Hidden outside a Git repository; silent in `pi -p` and JSON modes.
 - Since it has no polling unstaged edits made outside Pi show up on the next refresh, not instantly.
+- Other extensions can share the status line instead of adding their own row (e.g. [pi-github-notifications](https://github.com/fsgreco/pi-github-notifications) on the same row, any side). It is opt-in over `pi.events` (`fsgreco:row:*`, see `src/widget.ts`); without such an extension nothing changes.
 
 ## Development
 

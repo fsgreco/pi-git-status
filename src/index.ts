@@ -2,7 +2,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { type GitStatusConfig, resolveConfig } from "./config.ts"
 import { openPicker, openSettings } from "./dialogs.ts"
 import { fetchGitStatus, fetchWorktreeInfo, invalidateGitStatusCache, watchGitDir } from "./git.ts"
-import { clearStatus, formatStatus, showStatus } from "./widget.ts"
+import { clearStatus, formatStatus, ROW_CHANNELS, ROW_PROTOCOL_VERSION, type RowSegment, setSegment, showStatus } from "./widget.ts"
 
 const REFRESH_DEBOUNCE_MS = 750
 const MUTATING_TOOLS = new Set(["bash", "powershell", "edit", "write"])
@@ -13,6 +13,35 @@ export default function gitStatus(pi: ExtensionAPI) {
   let ctx: ExtensionContext | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let stopWatch = () => {}
+  let lastText: string | undefined // currently shown line, re-rendered when a row segment changes
+  let announced: string | undefined
+
+  /** Shared-row protocol: tell guests where our widget lives (null = no widget to share). */
+  function announce(force = false) {
+    const host = ctx && lastText !== undefined && config.placement !== "footer" ? { placement: config.placement, align: config.align } : null
+    const key = JSON.stringify(host)
+    if (!force && key === announced) return
+    announced = key
+    pi.events.emit(ROW_CHANNELS.host, { v: ROW_PROTOCOL_VERSION, host })
+  }
+
+  function show(c: ExtensionContext, text: string) {
+    lastText = text
+    showStatus(c.ui, config, text)
+    announce()
+  }
+
+  function hide(c: ExtensionContext) {
+    lastText = undefined
+    clearStatus(c.ui)
+    announce()
+  }
+
+  pi.events.on(ROW_CHANNELS.discover, () => announce(true))
+  pi.events.on(ROW_CHANNELS.segment, (segment) => {
+    setSegment(segment as RowSegment)
+    if (ctx && lastText !== undefined) showStatus(ctx.ui, config, lastText)
+  })
 
   async function refresh() {
     // Capture the session: after an await it may have shut down (ctx cleared) or been replaced.
@@ -20,11 +49,11 @@ export default function gitStatus(pi: ExtensionAPI) {
     if (!c?.hasUI) return
     const wt = await fetchWorktreeInfo(c.cwd)
     if (ctx !== c) return
-    if (!wt.gitDir) return clearStatus(c.ui)
+    if (!wt.gitDir) return hide(c)
     const status = await fetchGitStatus(c.cwd, config.stats)
     if (ctx !== c) return
-    if (status.state === "unknown") return clearStatus(c.ui)
-    showStatus(c.ui, config, formatStatus(status, wt, c.ui.theme, config))
+    if (status.state === "unknown") return hide(c)
+    show(c, formatStatus(status, wt, c.ui.theme, config))
   }
 
   function refreshNow() {
@@ -53,7 +82,7 @@ export default function gitStatus(pi: ExtensionAPI) {
       () => config,
       (next, prev) => {
         config = next
-        if (next.placement !== prev.placement) clearStatus(c.ui)
+        if (next.placement !== prev.placement) hide(c)
         refreshNow()
       },
     )
@@ -72,6 +101,8 @@ export default function gitStatus(pi: ExtensionAPI) {
     clearTimeout(timer)
     stopWatch()
     ctx = undefined
+    lastText = undefined
+    announce() // guests fall back to their own widget
   })
 
   pi.on("tool_execution_end", (event) => {

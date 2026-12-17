@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Share the status line with other extensions (opt-in `fsgreco:row:*` protocol over `pi.events`), e.g. pi-github-notifications on the same row
+
 ## 0.1.1
 
 - Fix image paths in the README so they render on npmjs.com

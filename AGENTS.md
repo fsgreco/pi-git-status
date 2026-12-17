@@ -8,7 +8,7 @@ A single Pi extension (TUI workflow, no LLM tools). Entry: `src/index.ts` via `p
 - `src/index.ts`: lifecycle events, refresh debounce, `/git-status [refresh|settings]`, `alt+g`.
 - `src/git.ts`: all git access (status, worktree detection, changed files, file diffs, clipboard, custom command, `.git` watcher). No Pi imports.
 - `src/config.ts`: config file (`getAgentDir()/git-status.json`) and `PI_GIT_STATUS_*` env. Precedence: file > env > defaults.
-- `src/widget.ts`: status line formatting and placement/alignment renderers.
+- `src/widget.ts`: status line formatting and placement/alignment renderers; hosts segments from other extensions on the same line (shared-row protocol, `fsgreco:row:*` over `pi.events`, versioned with `ROW_PROTOCOL_VERSION`). Changing the payload means bumping the version in this repo and in pi-github-notifications.
 - `src/dialogs.ts`: changed-files picker (fuzzy filter) and SettingsList panel.
 - `src/diff-view.ts`: diff viewer (hunk parsing, syntax highlight, tints, changed-span emphasis).
 - `src/frame.ts`: rounded box used by all panels.
