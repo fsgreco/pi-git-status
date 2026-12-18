@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Share the status line with other extensions (opt-in `fsgreco:row:*` protocol over `pi.events`), e.g. pi-github-notifications on the same row
 
