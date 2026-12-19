@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Add `pi-extension` and `pi-coding-agent` keywords so the pi.dev gallery labels the card as an extension
+
 ## 0.2.0
 
 - Share the status line with other extensions (opt-in `fsgreco:row:*` protocol over `pi.events`), e.g. pi-github-notifications on the same row

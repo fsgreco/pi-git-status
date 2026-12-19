@@ -1,6 +1,6 @@
 {
   "name": "pi-git-status",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Git status line for Pi, with a changed-files picker, a theme-aware diff viewer, and a quick way to tell whether you're in a worktree or a regular branch.",
   "author": "Santiago Greco <fsgreco@fastmail.com> (https://github.com/fsgreco)",
   "license": "MIT",
@@ -12,6 +12,8 @@
   "bugs": "https://github.com/fsgreco/pi-git-status/issues",
   "keywords": [
     "pi-package",
+    "pi-extension",
+    "pi-coding-agent",
     "pi",
     "git",
     "tui",
